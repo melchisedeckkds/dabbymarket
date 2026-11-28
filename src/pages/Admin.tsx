@@ -21,6 +21,7 @@ import {
   useReports,
   useResolveReport,
   useAdminShops,
+  useAdminPhones,
   useSetShopBlocked,
   useSetShopVerified,
   useAdminUsers,
@@ -136,6 +137,7 @@ export default function AdminPage() {
   const { data: pepites7d } = usePepites7d();
   const { data: views7d } = useViews7d();
   const { data: reports = [] } = useReports();
+  const rechargePhones = useAdminPhones(pendingRecharges.map((r: any) => r.user_id)).data;
 
   if (profile && !profile.is_admin) return <Navigate to="/compte" replace />;
 
@@ -151,7 +153,7 @@ export default function AdminPage() {
     );
     downloadCSV(
       "dabbymarket_pepites.csv",
-      pendingRecharges.map((r: any) => ({ id: r.id, user: r.profiles?.phone, amount: r.amount, method: r.method, status: r.status, reference: r.reference_code })),
+      pendingRecharges.map((r: any) => ({ id: r.id, user: rechargePhones?.get(r.user_id), amount: r.amount, method: r.method, status: r.status, reference: r.reference_code })),
     );
     downloadCSV(
       "dabbymarket_suggestions.csv",
@@ -242,7 +244,7 @@ export default function AdminPage() {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold">+{r.amount} {t("pepites")}</p>
                     <p className="truncate text-[10px] text-muted-foreground">
-                      {r.profiles?.phone} · {r.method} · {r.reference_code}
+                      {rechargePhones?.get(r.user_id) ?? "—"} · {r.method} · {r.reference_code}
                     </p>
                   </div>
                   <button onClick={() => handleConfirm(r.id, false)} className="rounded-full border border-destructive px-2.5 py-1.5 text-[11px] font-bold text-destructive">
@@ -441,6 +443,7 @@ function ModerationTab({ reports }: { reports: any[] }) {
 function ShopsTab() {
   const { t } = useApp();
   const { data: shops = [], isLoading } = useAdminShops();
+  const ownerPhones = useAdminPhones(shops.map((s: any) => s.owner_id)).data;
   const setBlocked = useSetShopBlocked();
   const setVerified = useSetShopVerified();
   const [confirm, setConfirm] = useState<{ shopId: string; blocked: boolean } | null>(null);
@@ -475,7 +478,7 @@ function ShopsTab() {
           </span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold">{s.name}</p>
-            <p className="truncate text-[10px] text-muted-foreground">{s.profiles?.name} · {s.profiles?.phone}</p>
+            <p className="truncate text-[10px] text-muted-foreground">{s.profiles?.name} · {ownerPhones?.get(s.owner_id) ?? "—"}</p>
             <div className="mt-0.5 flex gap-1">
               {s.is_blocked && <span className="rounded-full bg-destructive/15 px-2 py-0.5 text-[9px] font-bold text-destructive">{t("admin_blocked")}</span>}
               {s.verified && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[9px] font-bold text-primary">{t("admin_verified")}</span>}

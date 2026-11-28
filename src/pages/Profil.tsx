@@ -1,12 +1,11 @@
 import { Link, useParams } from "react-router-dom";
 import { useState } from "react";
-import { ArrowLeft, Phone, BadgeCheck, Store, Heart, MessageCircle, Flag } from "lucide-react";
+import { ArrowLeft, BadgeCheck, Store, Heart, MessageCircle, Flag } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/lib/app-store";
 import { useAuth } from "@/lib/auth";
 import { useUserProfile, useUserShops, useUserPosts, useShopRatingsMap } from "@/lib/queries";
 import { ShopHeaderSkeleton } from "@/components/skeletons";
-import { maskPhone } from "@/lib/utils";
 import { ReportDialog } from "@/components/report-dialog";
 import { GuestPrompt } from "@/components/guest-prompt";
 import { ContributorBadge } from "@/components/trust-badges";
@@ -60,9 +59,6 @@ export default function ProfilPage() {
           </div>
           <h2 className="mt-3 text-base font-bold">{profile.name}</h2>
           <div className="mt-1 flex justify-center"><ContributorBadge userId={profile.id} /></div>
-          <p className="mt-0.5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Phone size={12} /> {maskPhone(profile.phone)}
-          </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
             {t("profil_memberSince")} {new Date(profile.created_at).toLocaleDateString(locale, { month: "long", year: "numeric" })}
           </p>

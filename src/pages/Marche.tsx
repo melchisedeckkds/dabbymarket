@@ -10,7 +10,7 @@ import { ImageLightbox } from "@/components/image-lightbox";
 import { AppShell } from "@/components/app-shell";
 import { ProductCard } from "@/components/product-card";
 import { FlashCard } from "@/components/flash-card";
-import { useFlashListings, useInfiniteProducts, useInfinitePosts, useSinglePost, useToggleLike, useLikes, useComments, useShopRatingsMap, useActiveBoostIds } from "@/lib/queries";
+import { useFlashListings, useInfiniteProducts, useSinglePost, useToggleLike, useLikes, useComments, useShopRatingsMap, useActiveBoostIds } from "@/lib/queries";
 import { CommentSheet } from "@/components/comment-sheet";
 import { GuestPrompt } from "@/components/guest-prompt";
 import { ReportDialog } from "@/components/report-dialog";
@@ -29,6 +29,9 @@ import { useNavigate } from "react-router-dom";
 import { CatalogResultCard } from "@/components/catalog-result-card";
 import { useCatalogSearch, logSearchDemand } from "@/lib/v2-queries";
 import { useV2 } from "@/lib/v2-i18n";
+import { useFeedPosts, useFeedRails, type FeedMode, type FeedPost } from "@/lib/feed";
+import { useFeedT } from "@/lib/feed-i18n";
+import { AutoPostCard, FeedRailSection } from "@/components/feed-cards";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const fadeUp = {
@@ -47,6 +50,8 @@ export default function MarchePage() {
   const [cat, setCat] = useState<string | null>(null);
   const [condition, setCondition] = useState<"all" | "Neuf" | "Occasion">("all");
   const v2 = useV2();
+  const ft = useFeedT();
+  const [feedMode, setFeedMode] = useState<FeedMode>("relevant");
   // Recherche serveur (tout le catalogue, y compris articles en rupture ou non confirmés), avec petite attente de frappe.
   const [debouncedQ, setDebouncedQ] = useState(q);
   useEffect(() => {
@@ -85,8 +90,11 @@ export default function MarchePage() {
     fetchNextPage: fetchNextPosts,
     hasNextPage: hasNextPosts,
     isFetchingNextPage: fetchingNextPosts,
-  } = useInfinitePosts();
+    isError: feedError,
+    refetch: refetchFeed,
+  } = useFeedPosts(feedMode);
   const posts = useMemo(() => postsPages?.pages.flat() ?? [], [postsPages]);
+  const { data: rails = [] } = useFeedRails();
   const shopRatings = useShopRatingsMap(products.map((p: any) => p.shops?.id).filter(Boolean));
 
   const { data: flashListings = [] } = useFlashListings();
@@ -133,8 +141,22 @@ export default function MarchePage() {
 
   const filteredPosts = useMemo(() => {
     if (cat || condition !== "all") return [];
-    return posts.filter((p: any) => !q || p.text.toLowerCase().includes(q.toLowerCase()));
+    // Recherche texte : seulement les publications sociales (les annonces automatiques sont des fiches, trouvables via la recherche catalogue).
+    return posts.filter((p) => (!q ? true : p.post_type === "social" && p.text.toLowerCase().includes(q.toLowerCase())));
   }, [posts, q, cat, condition]);
+
+  // Rails insérés dans le fil à la position configurée côté serveur (table discovery_rail_config).
+  const feedBlocks = useMemo(() => {
+    const blocks: ({ kind: "post"; post: FeedPost } | { kind: "rail"; rail: (typeof rails)[number] })[] = [];
+    const pending = q ? [] : [...rails].sort((a, b) => a.position - b.position);
+    filteredPosts.forEach((post, i) => {
+      blocks.push({ kind: "post", post });
+      while (pending.length && pending[0].position <= i + 1) blocks.push({ kind: "rail", rail: pending.shift()! });
+    });
+    // Peu de publications : les rails restants sont tout de même montrés une fois, à la fin.
+    if (!hasNextPosts) pending.forEach((rail) => blocks.push({ kind: "rail", rail }));
+    return blocks;
+  }, [filteredPosts, rails, q, hasNextPosts]);
 
   const boostedProducts = useMemo(
     () => products.filter((p: any) => p.boosted_until && new Date(p.boosted_until).getTime() > Date.now()),
@@ -278,6 +300,33 @@ export default function MarchePage() {
           </section>
         )}
 
+        {!cat && condition === "all" && (
+          <section aria-label="Fil" className="space-y-3">
+            <div className="inline-flex rounded-full border border-border bg-card p-1 text-xs font-semibold">
+              {(["relevant", "recent"] as const).map((m) => (
+                <button key={m} type="button" onClick={() => setFeedMode(m)} className={cn("rounded-full px-3 py-1.5 transition-colors", feedMode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
+                  {m === "relevant" ? ft("feed_forYou") : ft("feed_recent")}
+                </button>
+              ))}
+            </div>
+            {feedError && (
+              <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+                {ft("feed_loadError")}{" "}
+                <button type="button" onClick={() => refetchFeed()} className="font-semibold text-primary">{ft("feed_retry")}</button>
+              </div>
+            )}
+            {feedBlocks.map((b) =>
+              b.kind === "rail" ? (
+                <FeedRailSection key={`rail-${b.rail.key}`} rail={b.rail} />
+              ) : b.post.post_type === "social" ? (
+                <TextPost key={b.post.id} post={{ ...b.post, profiles: { id: b.post.author_id, name: b.post.author_name, avatar_url: b.post.author_avatar } }} />
+              ) : (
+                <AutoPostCard key={b.post.id} post={b.post} />
+              ),
+            )}
+          </section>
+        )}
+
         {loading ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2">
             {[1, 2, 3, 4].map((i) => (
@@ -317,11 +366,6 @@ export default function MarchePage() {
             {filteredProducts.map((p: any, i: number) => (
               <motion.div key={p.id} custom={i} initial="hidden" animate="show" variants={fadeUp}>
                 <ProductCard product={p} rating={p.shops ? shopRatings.data?.get(p.shops.id) : undefined} sponsored={rechercheBoostIds.has(p.id)} />
-              </motion.div>
-            ))}
-            {filteredPosts.map((p: any, i: number) => (
-              <motion.div key={p.id} custom={i + filteredProducts.length} initial="hidden" animate="show" variants={fadeUp} className="sm:col-span-2 lg:col-span-2">
-                <TextPost post={p} />
               </motion.div>
             ))}
           </div>
