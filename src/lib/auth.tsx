@@ -47,8 +47,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  async function loadProfile(userId: string) {
-    const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+  async function loadProfile(_userId: string) {
+    const { data, error } = await supabase.rpc("my_profile").single();
     if (!error) {
       setProfile(data as Profile);
       sendAttribution(); // rattache l'origine du lien (une seule fois), non bloquant
@@ -83,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "profiles", filter: `id=eq.${session.user.id}` },
-        (payload) => setProfile(payload.new as Profile),
+        () => { void loadProfile(session.user.id); },
       )
       .subscribe();
     return () => {
@@ -113,7 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (error) return { error: error.message };
     if (data.session?.user?.id) {
-      const { data: p } = await supabase.from("profiles").select("*").eq("id", data.session.user.id).single();
+      const { data: p } = await supabase.from("profiles").select("id, is_blocked").eq("id", data.session.user.id).single();
       if (p?.is_blocked) {
         await supabase.auth.signOut();
         return { error: "Ce compte a été suspendu. Contacte l'assistance DabbyMarket pour plus d'informations." };

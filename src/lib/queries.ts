@@ -541,7 +541,7 @@ export function useFlashListing(id: string | undefined) {
     queryKey: ["flash-listing", id],
     enabled: !!id,
     queryFn: async () => {
-      const { data, error } = await supabase.from("flash_listings").select("*, profiles(id, name, avatar_url, phone)").eq("id", id).single();
+      const { data, error } = await supabase.from("flash_listings").select("*, profiles(id, name, avatar_url)").eq("id", id).single();
       if (error) throw error;
       return data;
     },
@@ -640,7 +640,7 @@ export function usePosts() {
   return useQuery({
     queryKey: ["posts"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("posts").select("*, profiles(*)").order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("posts").select("*, profiles(id, name, avatar_url)").order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },
@@ -659,7 +659,7 @@ export function useInfinitePosts() {
       const to = from + POSTS_PAGE_SIZE - 1;
       const { data, error } = await supabase
         .from("posts")
-        .select("*, profiles(*)")
+        .select("*, profiles(id, name, avatar_url)")
         .order("created_at", { ascending: false })
         .range(from, to);
       if (error) throw error;
@@ -676,7 +676,7 @@ export function useSinglePost(postId: string | undefined) {
     queryKey: ["post", postId],
     enabled: !!postId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("posts").select("*, profiles(*)").eq("id", postId).single();
+      const { data, error } = await supabase.from("posts").select("*, profiles(id, name, avatar_url)").eq("id", postId).single();
       if (error) throw error;
       return data;
     },
@@ -762,7 +762,7 @@ export function useComments(productId?: string, postId?: string) {
     queryKey: ["comments", productId ?? postId],
     enabled: !!(productId || postId),
     queryFn: async () => {
-      let q = supabase.from("comments").select("*, profiles(*)").order("created_at", { ascending: true });
+      let q = supabase.from("comments").select("*, profiles(id, name, avatar_url)").order("created_at", { ascending: true });
       q = productId ? q.eq("product_id", productId) : q.eq("post_id", postId!);
       const { data, error } = await q;
       if (error) throw error;
@@ -953,7 +953,7 @@ export function useReviews(shopId: string | undefined) {
     queryKey: ["reviews", shopId],
     enabled: !!shopId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("reviews").select("*, profiles(*)").eq("shop_id", shopId!);
+      const { data, error } = await supabase.from("reviews").select("*, profiles(id, name, avatar_url)").eq("shop_id", shopId!);
       if (error) throw error;
       return data;
     },
@@ -1019,7 +1019,7 @@ export function usePendingRecharges() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("pepites_transactions")
-        .select("*, profiles(*)")
+        .select("*, profiles(id, name, avatar_url)")
         .eq("status", "pending")
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -1047,7 +1047,7 @@ export function useAdminShops() {
   return useQuery({
     queryKey: ["admin-shops"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("shops").select("*, profiles(name, phone)").order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("shops").select("*, profiles(id, name)").order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },
@@ -1118,7 +1118,7 @@ export function useAdminFlashListings() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("flash_listings")
-        .select("*, profiles(name, phone)")
+        .select("*, profiles(id, name)")
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -1138,11 +1138,25 @@ export function useAdminSetFlashStatus() {
   });
 }
 
+// Téléphones (administration uniquement) : le serveur ne renvoie rien aux non-administrateurs.
+export function useAdminPhones(ids: (string | undefined)[]) {
+  const uniq = [...new Set(ids.filter((x): x is string => !!x))].sort();
+  return useQuery({
+    queryKey: ["admin-phones", uniq],
+    enabled: uniq.length > 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_profile_phones", { p_ids: uniq });
+      if (error) throw error;
+      return new Map<string, string>((data ?? []).map((r: { id: string; phone: string }) => [r.id, r.phone]));
+    },
+  });
+}
+
 export function useAdminUsers() {
   return useQuery({
     queryKey: ["admin-users"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("*").order("created_at", { ascending: false });
+      const { data, error } = await supabase.rpc("admin_profiles");
       if (error) throw error;
       return data;
     },
@@ -1193,7 +1207,7 @@ export function useReports() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("reports")
-        .select("*, profiles(name, phone)")
+        .select("*, profiles(id, name)")
         .eq("status", "pending")
         .order("created_at", { ascending: true });
       if (error) throw error;
@@ -1249,7 +1263,7 @@ export function useUserProfile(userId: string | undefined) {
     queryKey: ["user-profile", userId],
     enabled: !!userId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("profiles").select("*").eq("id", userId).single();
+      const { data, error } = await supabase.from("profiles").select("id, name, avatar_url, created_at, is_blocked").eq("id", userId).single();
       if (error) throw error;
       return data;
     },
@@ -1273,7 +1287,7 @@ export function useUserPosts(userId: string | undefined) {
     queryKey: ["user-posts", userId],
     enabled: !!userId,
     queryFn: async () => {
-      const { data, error } = await supabase.from("posts").select("*, profiles(*)").eq("author_id", userId!).order("created_at", { ascending: false });
+      const { data, error } = await supabase.from("posts").select("*, profiles(id, name, avatar_url)").eq("author_id", userId!).order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },
@@ -1285,7 +1299,7 @@ export function useSuggestions() {
   return useQuery({
     queryKey: ["suggestions"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("suggestions").select("*, profiles(*)").order("votes_count", { ascending: false });
+      const { data, error } = await supabase.from("suggestions").select("*, profiles(id, name, avatar_url)").order("votes_count", { ascending: false });
       if (error) throw error;
       return data;
     },
