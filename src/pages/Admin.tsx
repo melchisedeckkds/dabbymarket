@@ -11,6 +11,8 @@ import { AdminDisponibiliteTab } from "@/components/admin-disponibilite";
 import { AdminFlashArchive, AdminInsights } from "@/components/admin-insights";
 import { AdminReviewsTab, AdminReliabilityTab, AdminHealthTab } from "@/components/admin-v2";
 import { useV2 } from "@/lib/v2-i18n";
+import { AdminFeedTab } from "@/components/admin-feed-tab";
+import { useCpT } from "@/lib/campaigns";
 import { useDt } from "@/lib/availability-i18n";
 import {
   usePendingRecharges,
@@ -121,7 +123,7 @@ function useAdminMetrics() {
   });
 }
 
-type AdminTab = "overview" | "moderation" | "shops" | "accounts" | "content" | "economy" | "availability" | "reviews" | "reliability" | "health";
+type AdminTab = "overview" | "moderation" | "shops" | "accounts" | "content" | "economy" | "availability" | "reviews" | "reliability" | "health" | "feed";
 
 export default function AdminPage() {
   const { profile } = useAuth();
@@ -130,6 +132,7 @@ export default function AdminPage() {
   const locale = lang === "en" ? "en-US" : "fr-FR";
   const [tab, setTab] = useState<AdminTab>("overview");
   const v2 = useV2();
+  const cpT = useCpT();
   const { data: metrics, isLoading } = useAdminMetrics();
   const { data: pendingRecharges = [] } = usePendingRecharges();
   const confirmRecharge = useConfirmRecharge();
@@ -202,6 +205,7 @@ export default function AdminPage() {
         <TabButton active={tab === "reviews"} onClick={() => setTab("reviews")} icon={Flag} label={v2("ad_reviews")} />
         <TabButton active={tab === "reliability"} onClick={() => setTab("reliability")} icon={Store} label={v2("ad_reliability")} />
         <TabButton active={tab === "health"} onClick={() => setTab("health")} icon={PackageCheck} label={v2("ad_health")} />
+        <TabButton active={tab === "feed"} onClick={() => setTab("feed")} icon={Zap} label={cpT("sf_tab")} />
       </div>
 
       {tab === "moderation" && <ModerationTab reports={reports} />}
@@ -213,6 +217,7 @@ export default function AdminPage() {
       {tab === "reviews" && <AdminReviewsTab />}
       {tab === "reliability" && <AdminReliabilityTab />}
       {tab === "health" && <AdminHealthTab />}
+      {tab === "feed" && <AdminFeedTab />}
 
       {tab === "overview" && (
       <div className="space-y-4 p-4">

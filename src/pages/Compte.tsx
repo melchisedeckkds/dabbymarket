@@ -1,3 +1,4 @@
+import { Megaphone } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { AppShell } from "@/components/app-shell";
 import { useApp } from "@/lib/app-store";
@@ -329,6 +330,7 @@ export default function ComptePage() {
         {/* ===== MENU DES RÉGLAGES ===== */}
         <div className="mt-6 space-y-2">
           {myShops.length > 0 && <Row to="/disponibilite" icon={PackageCheck} label={dt("m_title")} />}
+          {myShops.length > 0 && <Row to="/campagnes" icon={Megaphone} label="Mes campagnes" />}
           <Row to="/notifications" icon={Bell} label={`${dt("n_title")}${unreadNotifs > 0 ? ` (${unreadNotifs})` : ""}`} />
           <Row to="/suggestions" icon={MessageSquarePlus} label={t("compte_suggestFeature")} />
           <Row to="/cgu" icon={FileText} label={t("compte_terms")} />

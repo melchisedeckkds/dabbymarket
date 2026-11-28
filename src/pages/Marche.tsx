@@ -32,6 +32,8 @@ import { useV2 } from "@/lib/v2-i18n";
 import { useFeedPosts, useFeedRails, type FeedMode, type FeedPost } from "@/lib/feed";
 import { useFeedT } from "@/lib/feed-i18n";
 import { AutoPostCard, FeedRailSection } from "@/components/feed-cards";
+import { ExploreView } from "@/components/explore-view";
+import { EXPLORE_KINDS, useExT, type ExploreKind, type ExKey } from "@/lib/explore";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
 const fadeUp = {
@@ -58,6 +60,10 @@ export default function MarchePage() {
     const id = setTimeout(() => setDebouncedQ(q), 300);
     return () => clearTimeout(id);
   }, [q]);
+  const exT = useExT();
+  const vueParam = searchParams.get("vue");
+  const vue: ExploreKind | null = (EXPLORE_KINDS as string[]).includes(vueParam ?? "") ? (vueParam as ExploreKind) : null;
+  const setVue = (v: ExploreKind | null) => { const n = new URLSearchParams(searchParams); if (v) n.set("vue", v); else n.delete("vue"); setSearchParams(n, { replace: true }); };
   const searching = debouncedQ.trim().length >= 2 || !!cat;
 
   // Lien profond `/?post=<id>` (ex. depuis un profil) : ouvre directement
@@ -177,9 +183,8 @@ export default function MarchePage() {
   const loading = searching ? search.isLoading : loadingProducts || loadingPosts;
   const showFeatured = boostedProducts.length > 0 && !searching && condition === "all";
 
-  return (
-    <AppShell>
-      <div className="space-y-3 px-4 pt-3">
+  const topBar = (
+    <>
         <label className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5">
           <Search size={18} className="text-muted-foreground" />
           <input
@@ -189,6 +194,38 @@ export default function MarchePage() {
             className="w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
           />
         </label>
+      <div role="tablist" aria-label="Vues" className="-mx-4 flex gap-1.5 overflow-x-auto px-4 no-scrollbar">
+        {([null, ...EXPLORE_KINDS] as (ExploreKind | null)[]).map((k) => (
+          <button
+            key={k ?? "all"}
+            role="tab"
+            aria-selected={vue === k}
+            type="button"
+            onClick={() => setVue(k)}
+            className={cn("shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors", vue === k ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-muted-foreground")}
+          >
+            {exT((k ? `ex_${k}` : "ex_all") as ExKey)}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+
+  if (vue) {
+    return (
+      <AppShell>
+        <div className="space-y-3 px-4 pt-3 pb-6">
+          {topBar}
+          <ExploreView key={vue} kind={vue} q={debouncedQ} />
+        </div>
+      </AppShell>
+    );
+  }
+
+  return (
+    <AppShell>
+      <div className="space-y-3 px-4 pt-3">
+        {topBar}
 
         <div className="flex items-center gap-2">
           <div className="inline-flex rounded-full border border-border bg-card p-1">
