@@ -75,3 +75,30 @@ Comportements : tri « Pour vous / Récent » ; annonces automatiques (boutique,
 - Les rails ne comptent pas encore d'impression : **ne pas vendre de statistiques** avant le lot mesure.
 - Les posts publiés avant 0027 restent `social` et visibles ; les boutiques des 30 derniers jours reçoivent une annonce (date d'origine conservée).
 - Tests : SQL en local uniquement ; à rejouer sur une copie de votre base avant production.
+
+---
+
+## LOT 2 — Explorer, rails admin, campagnes de visibilité (28/11/2026)
+
+**Statut : Implémenté · Testé en local (PostgreSQL 16 + navigateur avec données simulées) · NON Déployé · NON Validé en production.**
+
+### Format retenu par catégorie (migration 0028 + `explore-view.tsx`)
+| Vue | Format de carte | Filtres / tris propres |
+|---|---|---|
+| Produits | grille 2 colonnes, photo, prix, état, disponibilité, boutique·quartier | catégorie, quartier, état, prix, disponibles seulement, vérifiées ; tri récent/disponibles/prix |
+| Services | carte horizontale : prestataire, tarif + unité, conditions, quartier (pas d'« état » ni de stock) | quartier, prix, vérifiées ; tri récent/prix |
+| Offres | Ventes Flash : grande photo, compte à rebours, négociable, badge sponsorisé | catégorie, quartier, état, prix ; tri « se termine bientôt » par défaut |
+| Boutiques | ligne : logo, note, vérifiée, nombre d'articles | catégorie, quartier, vérifiées ; tri récent/note/nom |
+| Autres | publications de la communauté (texte + photo, j'aime, commentaires) | aucun filtre (volontairement) |
+« Tous » conserve le fil du lot 1 (annonces auto, rails, publications).
+
+### Campagnes de visibilité (migration 0029)
+- Une campagne = 1 à 4 boosts EXISTANTS de types différents achetés atomiquement via `purchase_boost` ; prix = somme des tarifs du catalogue, aucune remise, Accueil/Flash exclus. Échec d'un composant ⇒ rien n'est débité.
+- Mesure : `visibility_events` (uniquement cibles avec boost actif, dédoublonné par acteur/cible/événement/surface/heure, plafond 300/jour/acteur, propriétaire exclu). Contacts/itinéraires lus dans `interaction_traces`.
+- Écrans : onglet Admin « Fil & campagnes » (édition des rails, vue d'ensemble, suspension via `admin_cancel_boost`, sans remboursement automatique) ; « Mes campagnes » (/campagnes) ; mode « Campagne » dans le sélecteur de boost.
+
+### Limites assumées
+- Impressions mesurées seulement sur les surfaces instrumentées (Explorer ; le reste à brancher : rails du fil, accueil, carte, recherche).
+- « Offres » = Ventes Flash (aucune donnée ancien/nouveau prix n'existe pour des promotions de boutique).
+- Politique de remboursement en cas de suspension : décision métier à valider.
+- Ordre d'application : 0027 → 0028 → 0029 → déployer le frontend → 0026 en dernier. Retours arrière : `supabase/rollbacks/ROLLBACK_00xx.sql`.
