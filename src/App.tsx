@@ -40,6 +40,7 @@ const CguPage = lazy(() => import("@/pages/Cgu"));
 const ProfilPage = lazy(() => import("@/pages/Profil"));
 const DisponibilitePage = lazy(() => import("@/pages/Disponibilite"));
 const NotificationsPage = lazy(() => import("@/pages/Notifications"));
+const CampagnesPage = lazy(() => import("@/pages/Campagnes"));
 
 const queryClient = new QueryClient();
 
@@ -98,6 +99,7 @@ function AppRoutes() {
             <Route path="/recharge" element={<RequireAuth><RechargePage /></RequireAuth>} />
             <Route path="/suggestions" element={<RequireAuth><SuggestionsPage /></RequireAuth>} />
             <Route path="/disponibilite" element={<RequireAuth><DisponibilitePage /></RequireAuth>} />
+            <Route path="/campagnes" element={<RequireAuth><CampagnesPage /></RequireAuth>} />
             <Route path="/notifications" element={<RequireAuth><NotificationsPage /></RequireAuth>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
