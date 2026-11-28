@@ -7,6 +7,8 @@ import { useApp } from "@/lib/app-store";
 import { Pepite } from "./pepite";
 import { cn } from "@/lib/utils";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
+import { useCreateCampaign, useCpT } from "@/lib/campaigns";
+import { Link } from "react-router-dom";
 
 const TYPE_ICON: Record<string, any> = { article: Zap, shop: Store, carte: MapPinIcon, recherche: Search, ia: Sparkles, accueil: Star, flash: Zap };
 const TYPE_LABEL_KEY: Record<string, string> = {
@@ -42,6 +44,11 @@ export function BoostPicker({
   const { data: activeBoosts = [] } = useActiveBoosts(targetType, targetId);
   const purchase = usePurchaseBoost();
   const [selected, setSelected] = useState<string | null>(null);
+  const cp = useCpT();
+  const createCampaign = useCreateCampaign();
+  const [campaignMode, setCampaignMode] = useState(false);
+  const [picked, setPicked] = useState<Record<string, string>>({}); // un composant par type
+  const canCampaign = targetType === "product" || targetType === "shop";
   useEscapeToClose(open, onClose);
 
   if (!open) return null;
@@ -51,7 +58,23 @@ export function BoostPicker({
     .map((type) => ({ type, options: catalog.filter((c: any) => c.boost_type === type) }))
     .filter((g) => g.options.length > 0);
 
+  const campaignGroups = groups.filter((g) => g.type !== "accueil");
+  const pickedIds = Object.values(picked);
+  const campaignTotal = pickedIds.reduce((n, id) => n + (catalog.find((c: any) => c.id === id)?.cost_pepites ?? 0), 0);
+
+  async function launchCampaign() {
+    if (pickedIds.length === 0 || !canCampaign) return;
+    try {
+      await createCampaign.mutateAsync({ targetType: targetType as "product" | "shop", targetId, boostCatalogIds: pickedIds });
+      toast.success(cp("cp_launched"));
+      setPicked({}); setCampaignMode(false); onClose();
+    } catch (e: any) {
+      toast.error(cp("cp_failed"), { description: e.message });
+    }
+  }
+
   async function confirm() {
+    if (campaignMode) return launchCampaign();
     if (!selected) return;
     try {
       await purchase.mutateAsync({ targetType, targetId, boostCatalogId: selected });
@@ -89,7 +112,18 @@ export function BoostPicker({
           </div>
         )}
 
-        {groups.map((g) => {
+        {canCampaign && (
+          <div className="mb-3 inline-flex rounded-full border border-border bg-background p-1 text-xs font-semibold">
+            {[false, true].map((m) => (
+              <button key={String(m)} type="button" onClick={() => { setCampaignMode(m); setSelected(null); setPicked({}); }} className={cn("rounded-full px-3 py-1.5", campaignMode === m ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
+                {m ? cp("cp_mode_campaign") : cp("cp_mode_single")}
+              </button>
+            ))}
+          </div>
+        )}
+        {campaignMode && <p className="mb-3 text-[11px] text-muted-foreground">{cp("cp_campaignHint")}</p>}
+
+        {(campaignMode ? campaignGroups : groups).map((g) => {
           const Icon = TYPE_ICON[g.type];
           return (
             <div key={g.type} className="mb-3">
@@ -100,10 +134,12 @@ export function BoostPicker({
                 {g.options.map((o: any) => (
                   <button
                     key={o.id}
-                    onClick={() => setSelected(o.id)}
+                    onClick={() => campaignMode
+                      ? setPicked((p) => { const n = { ...p }; if (n[g.type] === o.id) delete n[g.type]; else if (Object.keys(n).length < 4 || n[g.type]) n[g.type] = o.id; return n; })
+                      : setSelected(o.id)}
                     className={cn(
                       "rounded-xl border p-2 text-center transition-colors",
-                      selected === o.id ? "border-primary bg-primary/15" : "border-border bg-background",
+                      (campaignMode ? picked[g.type] === o.id : selected === o.id) ? "border-primary bg-primary/15" : "border-border bg-background",
                     )}
                   >
                     <p className="text-[11px] font-semibold">{o.duration_hours < 24 ? `${o.duration_hours}h` : o.duration_hours % 24 === 0 && o.duration_hours / 24 < 30 ? `${o.duration_hours / 24}j` : `${Math.round(o.duration_hours / 24)}j`}</p>
@@ -117,11 +153,14 @@ export function BoostPicker({
 
         <button
           onClick={confirm}
-          disabled={!selected || purchase.isPending}
+          disabled={campaignMode ? pickedIds.length === 0 || createCampaign.isPending : !selected || purchase.isPending}
           className="mt-2 w-full rounded-xl gold-gradient shine py-3 text-sm font-bold disabled:opacity-50"
         >
-          {selectedOption ? `${t("boost_confirm")} — ${selectedOption.cost_pepites} ${t("pepites")}` : t("boost_choose")}
+          {campaignMode
+            ? (pickedIds.length ? `${cp("cp_launch")} — ${campaignTotal} ${t("pepites")}` : t("boost_choose"))
+            : selectedOption ? `${t("boost_confirm")} — ${selectedOption.cost_pepites} ${t("pepites")}` : t("boost_choose")}
         </button>
+        {canCampaign && <Link to="/campagnes" onClick={onClose} className="mt-2 block text-center text-[11px] font-semibold text-primary">{cp("cp_seeAll")}</Link>}
       </div>
     </div>
   );
