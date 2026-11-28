@@ -1,0 +1,14 @@
+insert into products(shop_id,name,price_xaf,category,condition,images,sale_unit) select id,'Coiffure à domicile',3000,'services','Neuf','{x}','par séance' from shops where name='Boutique V3';
+insert into flash_listings(seller_id,title,description,category,condition,price_xaf,city,neighborhood,duration_hours,images,expires_at) select id,'Bouilloire 100%','x','maison','Neuf',8000,'Yaoundé','Etoudi',24,'{x}',now()+interval '5 hours' from profiles where name='V3';
+set role anon;
+select 'produits', count(*), min((r->>'price_xaf')::int), bool_and(r->>'category'<>'services') from explore_items('product') r;
+select 'produits q=tel,max 100000,dispo', count(*) from explore_items('product','tel',null,null,null,null,100000,true);
+select 'tri price_asc', string_agg(r->>'price_xaf', ',') from explore_items('product',null,null,null,null,null,null,false,false,'price_asc') r;
+select 'services', r->>'name', r->>'sale_unit' from explore_items('service') r;
+select 'offres', r->>'name', r->>'neighborhood' from explore_items('offer') r;
+select 'boutiques', count(*), bool_and(r->>'name' not like '%V2') from explore_items('shop') r;
+select 'autres', count(*) from explore_items('other') r;
+select 'quartiers', neighborhood, n from explore_neighborhoods('offer');
+select 'injection q', count(*) from explore_items('product', '%') r;
+select 'sponsorisé', count(*) from explore_sponsored('product') r;
+do $$ begin perform explore_items('xx'); exception when others then raise notice 'kind invalide: %', sqlerrm; end $$;
