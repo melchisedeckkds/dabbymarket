@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   Search, Sparkles, Map as MapIcon, MessageCircle, Share2, Heart, Bookmark,
   Shirt, Smartphone, Utensils, Sofa, Wrench, LayoutGrid, Package, Loader2, Flag,
-  Flame, Hammer, Car, Sprout, HeartPulse, MapPin, Zap,
+  Flame, Hammer, Car, Sprout, HeartPulse, MapPin, Zap, SlidersHorizontal, ChevronRight,
 } from "lucide-react";
 import { useMemo, useState, useEffect, useRef, type ComponentType } from "react";
 import { motion } from "framer-motion";
@@ -61,6 +61,7 @@ export default function MarchePage() {
     return () => clearTimeout(id);
   }, [q]);
   const exT = useExT();
+  const [showCond, setShowCond] = useState(false);
   const vueParam = searchParams.get("vue");
   const vue: ExploreKind | null = (EXPLORE_KINDS as string[]).includes(vueParam ?? "") ? (vueParam as ExploreKind) : null;
   const setVue = (v: ExploreKind | null) => { const n = new URLSearchParams(searchParams); if (v) n.set("vue", v); else n.delete("vue"); setSearchParams(n, { replace: true }); };
@@ -236,18 +237,24 @@ export default function MarchePage() {
               <MapIcon size={13} /> {t("marche_map")}
             </Link>
           </div>
-          <div className="ml-auto inline-flex rounded-full border border-border bg-card p-1 text-xs font-semibold">
+          <button
+            type="button"
+            aria-expanded={showCond}
+            onClick={() => setShowCond((v) => !v)}
+            className={cn("ml-auto inline-flex items-center gap-1.5 rounded-full border bg-card px-3 py-2 text-xs font-semibold", condition !== "all" ? "border-primary text-primary" : "border-border text-muted-foreground")}
+          >
+            <SlidersHorizontal size={13} /> {exT("ex_filters")}{condition !== "all" && <span className="h-1.5 w-1.5 rounded-full bg-primary" />}
+          </button>
+        </div>
+        {showCond && (
+          <div className="inline-flex rounded-full border border-border bg-card p-1 text-xs font-semibold">
             {(["all", "Neuf", "Occasion"] as const).map((c) => (
-              <button
-                key={c}
-                onClick={() => setCondition(c)}
-                className={cn("rounded-full px-2.5 py-1 transition-colors", condition === c ? "bg-accent text-foreground" : "text-muted-foreground")}
-              >
+              <button key={c} onClick={() => setCondition(c)} className={cn("rounded-full px-3 py-1.5 transition-colors", condition === c ? "bg-primary text-primary-foreground" : "text-muted-foreground")}>
                 {c === "all" ? t("common_all") : c}
               </button>
             ))}
           </div>
-        </div>
+        )}
       </div>
 
       <div className="mt-3 flex snap-x-rail gap-3 overflow-x-auto px-4 no-scrollbar">
@@ -261,16 +268,10 @@ export default function MarchePage() {
 
       <div className="mt-4 space-y-4 px-4">
         {!q && !cat && condition === "all" && (
-          <section className="rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 to-card p-3.5">
-            <div className="flex items-center gap-2">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl gold-gradient"><MapPin size={17} /></span>
-              <div className="min-w-0">
-                <h2 className="text-sm font-bold leading-tight">{dt("mk_ctaTitle")}</h2>
-                <p className="text-[11px] text-muted-foreground">{dt("mk_ctaSub")}</p>
-              </div>
-            </div>
+          <section className="rounded-xl border border-border bg-card p-2.5">
+            <p className="mb-1.5 flex items-center gap-1.5 text-xs font-bold"><MapPin size={14} className="text-primary" /> {dt("mk_ctaTitle")}</p>
             <form
-              className="mt-2.5 flex gap-2"
+              className="flex gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 const v = dispoQuery.trim();
@@ -281,20 +282,19 @@ export default function MarchePage() {
                 value={dispoQuery}
                 onChange={(e) => setDispoQuery(e.target.value)}
                 placeholder={dt("mk_ctaPlaceholder")}
-                className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-2.5 text-sm outline-none"
+                aria-label={dt("mk_ctaSub")}
+                className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm outline-none"
               />
-              <button type="submit" className="shrink-0 rounded-xl gold-gradient px-4 text-xs font-bold">{dt("mk_ctaGo")}</button>
+              <button type="submit" className="shrink-0 rounded-lg gold-gradient px-3.5 text-xs font-bold">{dt("mk_ctaGo")}</button>
             </form>
           </section>
         )}
 
         {!searching && condition === "all" && (
-          <Link to="/sante" className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl gold-gradient"><HeartPulse size={17} /></span>
-            <span className="min-w-0">
-              <span className="block text-sm font-bold leading-tight">{v2("hl_title")}</span>
-              <span className="block text-[11px] text-muted-foreground">{v2("hl_intro")}</span>
-            </span>
+          <Link to="/sante" className="flex items-center gap-2.5 rounded-xl border border-border bg-card px-3 py-2">
+            <HeartPulse size={16} className="shrink-0 text-primary" />
+            <span className="min-w-0 flex-1 truncate text-xs font-semibold">{v2("hl_title")} <span className="font-normal text-muted-foreground">· {v2("hl_intro")}</span></span>
+            <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
           </Link>
         )}
 

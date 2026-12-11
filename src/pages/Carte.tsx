@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useNavigate } from "react-router-dom";
 import { recordInteraction } from "@/lib/v2-queries";
 import {
-  Star, MessageCircle, PackageSearch, ChevronDown, Layers, X, Navigation,
+  Star, SlidersHorizontal, MessageCircle, PackageSearch, ChevronDown, Layers, X, Navigation,
   Crosshair, Plus, Minus, Search, ShieldCheck, Loader2, MapPin, Clock, List, Map as MapIcon, RefreshCw,
 } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
@@ -466,9 +466,12 @@ export default function CartePage() {
     }
   };
 
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = [cat !== null, distMax < 20, neighborhood !== null, openNowOnly, !showFlash, !showAvail, onlyAvail, freshOnly, maxPrice != null].filter(Boolean).length;
   return (
     <AppShell hideTopBar>
-      <div className="relative h-[calc(100vh-4rem)] overflow-hidden">
+      <div className="relative isolate h-[calc(100vh-4rem)] overflow-hidden">
         {view === "map" && (mounted && !isLoading ? (
           <Suspense fallback={<MapSkeleton />}>
             <MapView
@@ -558,7 +561,24 @@ export default function CartePage() {
             </div>
           )}
 
-          <div className="pointer-events-auto flex gap-2 overflow-x-auto no-scrollbar">
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+              className={cn("inline-flex items-center gap-1.5 rounded-full border bg-card/95 px-3 py-1.5 text-xs font-semibold shadow-lg backdrop-blur", activeFilters > 0 ? "border-primary text-primary" : "border-border")}
+            >
+              <SlidersHorizontal size={13} /> {t("carte_filters")}{activeFilters > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{activeFilters}</span>}
+            </button>
+            <button
+              onClick={() => setView((v) => (v === "map" ? "list" : "map"))}
+              className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs font-semibold shadow-lg backdrop-blur"
+            >
+              {view === "map" ? <><List size={13} /> {t("carte_listView")}</> : <><MapIcon size={13} /> {t("carte_mapView")}</>}
+            </button>
+          </div>
+          {filtersOpen && (
+          <div className="pointer-events-auto flex flex-wrap gap-2 rounded-2xl border border-border bg-card/95 p-2.5 shadow-lg backdrop-blur">
             <FilterChip active={cat !== null}>
               <select value={cat ?? ""} onChange={(e) => setCat(e.target.value || null)} className="bg-transparent text-xs font-semibold outline-none">
                 <option value="">{t("carte_allCategories")}</option>
@@ -641,19 +661,11 @@ export default function CartePage() {
               </>
             )}
           </div>
+          )}
         </div>
 
-        <div className="pointer-events-none absolute right-3 top-[6.5rem] z-[400]">
-          <button
-            onClick={() => setView((v) => (v === "map" ? "list" : "map"))}
-            className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 py-1.5 text-xs font-semibold shadow-lg backdrop-blur"
-          >
-            {view === "map" ? <><List size={13} /> {t("carte_listView")}</> : <><MapIcon size={13} /> {t("carte_mapView")}</>}
-          </button>
-        </div>
-
-        {view === "map" && areaDirty && (
-          <div className="pointer-events-none absolute inset-x-0 top-[9.5rem] z-[400] flex justify-center">
+        {view === "map" && areaDirty && !filtersOpen && (
+          <div className="pointer-events-none absolute left-3 top-[6.5rem] z-[400]">
             <button
               onClick={() => { setAreaBounds(pendingBounds); setPendingBounds(null); }}
               className="pointer-events-auto flex items-center gap-1.5 rounded-full gold-gradient px-4 py-2 text-xs font-bold shadow-xl"
@@ -665,7 +677,18 @@ export default function CartePage() {
 
         {view === "map" && (
         <>
-        <div className="pointer-events-none absolute right-3 top-[9.5rem] z-[420] flex flex-col items-end gap-2">
+        <div className={cn("pointer-events-none absolute right-3 top-[6.5rem] z-[420] flex flex-col items-end gap-2", filtersOpen && "hidden")}>
+          <button
+            type="button"
+            aria-expanded={toolsOpen}
+            aria-label="Calques et repères"
+            onClick={() => setToolsOpen((v) => !v)}
+            className={cn("pointer-events-auto grid h-11 w-11 place-items-center rounded-full border bg-card/95 shadow-lg backdrop-blur", toolsOpen ? "border-primary text-primary" : "border-border")}
+          >
+            <Layers size={18} />
+          </button>
+          {toolsOpen && (
+            <>
           <div role="radiogroup" aria-label="Fond de carte" className="pointer-events-auto w-24 overflow-hidden rounded-2xl border border-border bg-card/95 shadow-lg backdrop-blur">
             {([["plan", "map_stylePlan"], ["streets", "map_styleStreets"]] as const).map(([m, key]) => (
               <button
@@ -699,6 +722,8 @@ export default function CartePage() {
               </Link>
             )}
           </div>
+            </>
+          )}
           {showLandmarks && viewport && viewport.zoom < LANDMARK_MIN_ZOOM && (
             <p className="pointer-events-none max-w-24 rounded-lg bg-card/90 px-2 py-1 text-center text-[10px] text-muted-foreground">{mt("lm_zoomHint")}</p>
           )}
