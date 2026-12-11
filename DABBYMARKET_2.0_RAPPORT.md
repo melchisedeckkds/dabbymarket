@@ -102,3 +102,31 @@ Comportements : tri « Pour vous / Récent » ; annonces automatiques (boutique,
 - « Offres » = Ventes Flash (aucune donnée ancien/nouveau prix n'existe pour des promotions de boutique).
 - Politique de remboursement en cas de suspension : décision métier à valider.
 - Ordre d'application : 0027 → 0028 → 0029 → déployer le frontend → 0026 en dernier. Retours arrière : `supabase/rollbacks/ROLLBACK_00xx.sql`.
+
+---
+
+## LOT 2.1 — Correctifs UX/UI (11/12/2026)
+**Statut : Implémenté · Testé (navigateur, données simulées) · NON Déployé.**
+- **P0 – fenêtre « + » derrière la carte.** Cause : les calques de la carte (z-index 350 à 700) et les contrôles Leaflet partageaient le même contexte d'empilement que le menu de publication (z-40/50). Correction : menu et fond rendus par portail dans `<body>` (z-950/951, barre de navigation z-952 tant qu'ouvert) et conteneur de la carte isolé (`isolate`). Vérifié : le premier lien du menu est bien l'élément au sommet.
+- **Pop-ups d'engagement** : n'apparaissent plus sur `/carte` (le panneau « Découvre la carte » masquait la carte).
+- **Publications automatiques** : formats compacts (boutique = une ligne d'annonce sans répétition ; 1 article = miniature + nom + prix ; plusieurs = bande de miniatures), indicateur « Automatique » discret, largeur fluide, aucune hauteur fixe. Nouveau composant `SafeImage` : plus jamais d'image cassée (utilisé dans le fil, les rails et Explorer).
+- **Image cassée de la capture** : donnée de test (« zz-probe-… » avec URL d'image invalide), pas un défaut du composant. À supprimer de la base de production (voir ci-dessous).
+- **Marché** : condition Tous/Neuf/Occasion repliée derrière « Filtres » ; module de disponibilité compact ; Santé réduite à une ligne.
+- **DabbyMap** : Plan/Rues + Repères/Ajouter/La Guérite regroupés derrière un seul bouton « Calques » ; « Rechercher dans cette zone » passe en haut à gauche (plus de chevauchement).
+- **Limites** : le bouton retour Android ne ferme pas le menu « + » (Échap, fond et croix oui) ; filtres de la carte (catégorie/distance/lieu) non regroupés ; la tuile cartographique n'a pas pu être chargée dans mon environnement de test (réseau), la carte réelle est à contrôler sur téléphone.
+- **Données de test** à contrôler en base (requête de lecture) : `select id,name from shops where name ilike 'zz-probe%';` puis suppression manuelle après vérification.
+
+## LOT 2.2 — Suite des correctifs UX/UI (11/12/2026)
+**Statut : Implémenté · Testé (navigateur, données simulées) · NON Déployé.**
+- **Retour Android / navigateur** : le hook commun `useEscapeToClose` ajoute une entrée d'historique à l'ouverture ; « Retour » ferme la fenêtre sans quitter la page ; aucune entrée fantôme si la fenêtre est fermée autrement (testé : menu « + », fond, retour). Bénéficie aux 21 fenêtres qui utilisent déjà ce hook.
+- **DabbyMap** : filtres (catégorie, distance, quartier, ouvert, flash, disponibilités, prix) regroupés dans un bouton « Filtres » avec compteur ; « Liste » dans la même rangée ; Calques/Repères repliés ; la colonne de commandes se masque pendant l'ouverture des filtres.
+- **Non fait volontairement** : publications automatiques « Vente Flash » et « Disponibilité confirmée » — les Ventes Flash n'ont pas de boutique (vendeur seul) et `feed_posts` exige une boutique ; les ajouter demande de modifier le moteur de fil déjà validé. Ces contenus restent visibles dans l'onglet Offres et le bandeau « Disponible maintenant ». À traiter dans un lot dédié (migration 0030).
+- **P2 (harmonisation globale)** : appliquée aux composants créés ou modifiés (cartes du fil, Explorer, Marché, Carte). Les autres écrans (Boutique, Produit, Compte, Messages) n'ont pas été retouchés pour ne pas risquer de régression sans validation visuelle.
+
+## LOT 3 — Filtre commun et flux « Tous » mélangé (11/12/2026)
+**Statut : Implémenté · Testé (SQL local + navigateur, données simulées) · NON Déployé.**
+- **Migration 0030** `explore_all` : intercale produits, services, offres, boutiques et publications (rang 0 de chaque type, puis rang 1…) en réutilisant `explore_items`. Un filtre inapplicable à un type EXCLUT ce type (ex. « Neuf » ⇒ ni services, ni boutiques, ni publications). Testé : intercalage, exclusions, page vide, injection.
+- **Filtre unique** (`filters-sheet.tsx`, état dans l'adresse via `market-filters.ts`) : Trier, Catégorie (grille d'icônes), Quartier, État, Prix, Disponible maintenant, Boutiques vérifiées. Options inapplicables à la vue : grisées avec la raison. Pastilles de filtres actifs supprimables. Les catégories illustrées ont disparu de la page.
+- **« Tous »** : chaque élément avec son format (produit en ligne compacte, service, offre avec compte à rebours, boutique, publication complète avec j'aime/commentaires/signalement), badge « Nouveau », rails de découverte insérés, défilement infini.
+- **Retiré / changé** : le bouton « Carte » du bandeau Vitrine/Carte (la barre du bas le remplace) ; la bascule « Pour vous / Récent » (le tri par pertinence ne portait que sur les publications ; « Récents » est le tri par défaut, prix croissant/décroissant en option) ; les annonces automatiques « nouveau produit / nouvelle boutique » sont remplacées par les vraies cartes dans « Tous » (elles restent dans les rails).
+- **Non fait** : masquage de la barre de recherche au défilement ; marge anti-chevauchement du bouton La Guérite sur les cartes.
