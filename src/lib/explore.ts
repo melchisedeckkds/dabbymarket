@@ -41,9 +41,9 @@ export type ExploreItem = {
 
 const PAGE = 20;
 
-export function useExploreItems(kind: ExploreKind, f: ExploreFilters) {
+export function useExploreItems(kind: ExploreKind, f: ExploreFilters, enabled = true) {
   return useInfiniteQuery({
-    queryKey: ["explore", kind, f],
+    queryKey: ["explore", kind, f], enabled,
     initialPageParam: 0,
     queryFn: async ({ pageParam }) => {
       const { data, error } = await supabase.rpc("explore_items", {
@@ -55,6 +55,25 @@ export function useExploreItems(kind: ExploreKind, f: ExploreFilters) {
       return (data ?? []) as ExploreItem[];
     },
     getNextPageParam: (last, all) => (last.length < PAGE ? undefined : all.reduce((n, p) => n + p.length, 0)),
+    staleTime: 30_000,
+  });
+}
+
+/** Vue « Tous » : flux mélangé (migration 0030). Chaque page ramène quelques éléments de chaque type, intercalés. */
+export function useExploreAll(f: ExploreFilters, enabled = true) {
+  return useInfiniteQuery({
+    queryKey: ["explore-all", f], enabled,
+    initialPageParam: 0,
+    queryFn: async ({ pageParam }) => {
+      const { data, error } = await supabase.rpc("explore_all", {
+        p_q: f.q.trim() || null, p_category: f.category, p_neighborhood: f.neighborhood, p_condition: f.condition,
+        p_min_price: f.minPrice, p_max_price: f.maxPrice, p_available_only: f.availableOnly, p_verified_only: f.verifiedOnly,
+        p_sort: f.sort, p_page: pageParam, p_per: 4,
+      });
+      if (error) throw error;
+      return (data ?? []) as ExploreItem[];
+    },
+    getNextPageParam: (last, all) => (last.length === 0 || all.length >= 200 ? undefined : all.length),
     staleTime: 30_000,
   });
 }
@@ -130,7 +149,7 @@ const fr = {
   ex_available: "Disponible", ex_unavailable: "Épuisé", ex_toConfirm: "À confirmer",
   ex_articles: "articles", ex_article: "article", ex_noRating: "Pas encore noté", ex_verified: "Vérifiée",
   ex_endsIn: "Se termine dans", ex_expired: "Terminée", ex_hours: "h", ex_days: "j", ex_minutes: "min",
-  ex_viewShop: "Voir la boutique", ex_viewOffer: "Voir l'offre", ex_likes: "J'aime", ex_comments: "commentaires",
+  ex_viewShop: "Voir la boutique", ex_viewOffer: "Voir l'offre", ex_newBadge: "Nouveau", ex_f_sort: "Trier", ex_f_category: "Catégorie", ex_f_where: "Quartier", ex_f_state: "État", ex_f_price: "Prix (FCFA)", ex_f_stock: "Disponibilité", ex_f_trust: "Confiance", ex_appliesTo: "S'applique à :", ex_hintAll: "Un filtre actif masque les types de contenu auxquels il ne peut pas s'appliquer.", ex_noFilterOther: "Les publications n'ont pas de filtre : utilisez la recherche.", ex_showResults: "Voir les résultats", ex_clearAll: "Tout effacer", ex_availableNow: "Disponible maintenant", ex_verifiedShops: "Boutiques vérifiées", ex_allCats: "Toutes", ex_activeFilters: "Filtres actifs", ex_sort_recent_all: "Récents", ex_likes: "J'aime", ex_comments: "commentaires",
 };
 const en: typeof fr = {
   ex_all: "All", ex_product: "Products", ex_service: "Services", ex_offer: "Offers", ex_shop: "Shops", ex_other: "Other",
@@ -146,7 +165,7 @@ const en: typeof fr = {
   ex_available: "Available", ex_unavailable: "Sold out", ex_toConfirm: "To confirm",
   ex_articles: "items", ex_article: "item", ex_noRating: "Not rated yet", ex_verified: "Verified",
   ex_endsIn: "Ends in", ex_expired: "Ended", ex_hours: "h", ex_days: "d", ex_minutes: "min",
-  ex_viewShop: "View shop", ex_viewOffer: "View offer", ex_likes: "Likes", ex_comments: "comments",
+  ex_viewShop: "View shop", ex_viewOffer: "View offer", ex_newBadge: "New", ex_f_sort: "Sort", ex_f_category: "Category", ex_f_where: "Neighbourhood", ex_f_state: "Condition", ex_f_price: "Price (XAF)", ex_f_stock: "Availability", ex_f_trust: "Trust", ex_appliesTo: "Applies to:", ex_hintAll: "An active filter hides the content types it cannot apply to.", ex_noFilterOther: "Posts have no filters: use search.", ex_showResults: "Show results", ex_clearAll: "Clear all", ex_availableNow: "Available now", ex_verifiedShops: "Verified shops", ex_allCats: "All", ex_activeFilters: "Active filters", ex_sort_recent_all: "Recent", ex_likes: "Likes", ex_comments: "comments",
 };
 export type ExKey = keyof typeof fr;
 export function useExT() {
