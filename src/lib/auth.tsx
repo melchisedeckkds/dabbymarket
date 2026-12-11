@@ -48,8 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   async function loadProfile(_userId: string) {
-    const { data, error } = await supabase.rpc("my_profile").single();
-    if (!error) {
+    // Migration 0026 appliquée : profil via RPC. Sinon (avant 0026) : lecture directe, comportement historique.
+    let { data, error } = await supabase.rpc("my_profile").single();
+    if (error) {
+      const fb = await supabase.from("profiles").select("*").eq("id", _userId).single();
+      data = fb.data as typeof data; error = fb.error as typeof error;
+    }
+    if (!error && data) {
       setProfile(data as Profile);
       sendAttribution(); // rattache l'origine du lien (une seule fois), non bloquant
     }

@@ -1145,7 +1145,11 @@ export function useAdminPhones(ids: (string | undefined)[]) {
     queryKey: ["admin-phones", uniq],
     enabled: uniq.length > 0,
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("admin_profile_phones", { p_ids: uniq });
+      let { data, error } = await supabase.rpc("admin_profile_phones", { p_ids: uniq });
+      if (error) { // avant 0026 : lecture directe (réservée aux administrateurs par les politiques existantes)
+        const fb = await supabase.from("profiles").select("id, phone").in("id", uniq);
+        data = fb.data as typeof data; error = fb.error as typeof error;
+      }
       if (error) throw error;
       return new Map<string, string>((data ?? []).map((r: { id: string; phone: string }) => [r.id, r.phone]));
     },
@@ -1156,7 +1160,11 @@ export function useAdminUsers() {
   return useQuery({
     queryKey: ["admin-users"],
     queryFn: async () => {
-      const { data, error } = await supabase.rpc("admin_profiles");
+      let { data, error } = await supabase.rpc("admin_profiles");
+      if (error) {
+        const fb = await supabase.from("profiles").select("*").order("created_at", { ascending: false });
+        data = fb.data as typeof data; error = fb.error as typeof error;
+      }
       if (error) throw error;
       return data;
     },

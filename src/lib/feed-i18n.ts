@@ -26,6 +26,11 @@ const fr = {
   feed_loadError: "Impossible de charger le fil. Vérifiez votre connexion.",
   feed_retry: "Réessayer",
   feed_end: "Vous avez tout vu pour le moment.",
+  feed_newProduct: "Nouvel article",
+  feed_viewProduct: "Voir l'article",
+  feed_discover: "Découvrir",
+  feed_autoHint: "Publication générée automatiquement",
+  feed_newShopLine2: "Une nouvelle boutique rejoint DabbyMarket. Découvrez ses articles et contactez directement le commerçant.",
 };
 const en: typeof fr = {
   feed_forYou: "For you",
@@ -51,6 +56,11 @@ const en: typeof fr = {
   feed_loadError: "Could not load the feed. Check your connection.",
   feed_retry: "Retry",
   feed_end: "You're all caught up.",
+  feed_newProduct: "New item",
+  feed_viewProduct: "View item",
+  feed_discover: "Discover",
+  feed_autoHint: "Automatically generated post",
+  feed_newShopLine2: "A new shop joins DabbyMarket. Browse its items and contact the seller directly.",
 };
 
 export type FeedKey = keyof typeof fr;
