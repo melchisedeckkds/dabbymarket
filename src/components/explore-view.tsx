@@ -1,16 +1,25 @@
 // DabbyMarket 2.0 — vue Explorer : un format de carte et des filtres adaptés à chaque catégorie.
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
-import { MapPin, Clock, BadgeCheck, Star, SlidersHorizontal, X, Store, Wrench, Heart, MessageCircle } from "lucide-react";
+import { MapPin, Clock, BadgeCheck, Star, Store, Wrench } from "lucide-react";
 import { SponsoredBadge } from "./sponsored-badge";
 import { SafeImage } from "./safe-image";
 import { cn } from "@/lib/utils";
-import { useCategoryOptions } from "@/lib/availability-queries";
+import { TextPost } from "./text-post";
+import { FeedRailSection } from "./feed-cards";
+import type { FeedRail } from "@/lib/feed";
+import type { MarketFilters, MarketView } from "@/lib/market-filters";
 import {
-  DEFAULT_FILTERS, SORTS_BY_KIND, recordVisibility, useExploreItems, useExploreNeighborhoods, useExploreSponsored, useExT, useImpression,
+  recordVisibility, useExploreAll, useExploreItems, useExploreSponsored, useExT, useImpression,
   type ExploreFilters, type ExploreItem, type ExploreKind, type ExKey,
 } from "@/lib/explore";
 
+const DAY = 86_400_000;
+const isRecent = (iso: string | undefined, days: number) => !!iso && Date.now() - new Date(iso).getTime() < days * DAY;
+function NewBadge({ className }: { className?: string }) {
+  const x = useExT();
+  return <span className={cn("rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground", className)}>{x("ex_newBadge")}</span>;
+}
 const fcfa = (n: number) => `${n.toLocaleString("fr-FR")} FCFA`;
 
 function Remaining({ iso }: { iso: string }) {
@@ -47,14 +56,33 @@ function Tracked({ item, kind, children }: { item: ExploreItem; kind: ExploreKin
   );
 }
 
-/** PRODUIT : grille photo — prix, état, disponibilité, boutique & quartier. */
-function ProductItem({ it }: { it: ExploreItem }) {
+/** PRODUIT : grille 2 colonnes (onglet Produits) ; ligne compacte dans le flux « Tous ». */
+function ProductItem({ it, row }: { it: ExploreItem; row?: boolean }) {
   const x = useExT();
+  const fresh = isRecent(it.created_at, 7);
+  if (row) {
+    return (
+      <Link to={`/produit/${it.id}`} className="flex gap-3 rounded-2xl border border-border bg-card p-2.5">
+        <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-accent">
+          <SafeImage src={it.image} alt={it.name} className="h-full w-full" />
+          {(it.sponsored || fresh) && <span className="absolute left-1 top-1">{it.sponsored ? <SponsoredBadge /> : <NewBadge />}</span>}
+        </div>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <p className="line-clamp-2 text-sm font-semibold">{it.name}</p>
+          <p className="text-sm font-bold text-primary">{it.price_xaf ? fcfa(it.price_xaf) : x("ex_priceOnRequest")}{it.condition && <span className="ml-2 text-[10px] font-medium text-muted-foreground">{it.condition}</span>}</p>
+          <AvailabilityDot status={it.status} />
+          <p className="flex items-center gap-1 truncate text-[11px] text-muted-foreground">
+            {it.verified && <BadgeCheck size={12} className="text-primary" />}{it.shop_name}{it.neighborhood ? ` · ${it.neighborhood}` : ""}
+          </p>
+        </div>
+      </Link>
+    );
+  }
   return (
     <Link to={`/produit/${it.id}`} className="block overflow-hidden rounded-2xl border border-border bg-card">
       <div className="relative aspect-square bg-accent">
         <SafeImage src={it.image} alt={it.name} className="h-full w-full" />
-        {it.sponsored && <SponsoredBadge className="absolute left-2 top-2" />}
+        {it.sponsored ? <SponsoredBadge className="absolute left-2 top-2" /> : fresh && <NewBadge className="absolute left-2 top-2" />}
         {it.condition && <span className="absolute bottom-2 left-2 rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-semibold">{it.condition}</span>}
       </div>
       <div className="space-y-0.5 p-2.5">
@@ -98,7 +126,7 @@ function OfferItem({ it }: { it: ExploreItem }) {
   const x = useExT();
   return (
     <Link to={`/flash/${it.id}`} className="block overflow-hidden rounded-2xl border border-primary/40 bg-card">
-      <div className="relative aspect-[4/3] bg-accent">
+      <div className="relative aspect-[16/9] bg-accent">
         <SafeImage src={it.image} alt={it.name} className="h-full w-full" />
         <SponsoredBadge className="absolute left-2 top-2" />
         {it.expires_at && (
@@ -123,7 +151,7 @@ function ShopItem({ it }: { it: ExploreItem }) {
         <SafeImage src={it.logo_url} alt={it.name} className="h-full w-full" fallback={<Store size={22} />} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-1 truncate text-sm font-semibold">{it.name}{it.verified && <BadgeCheck size={14} className="shrink-0 text-primary" />}{it.sponsored && <SponsoredBadge />}</p>
+        <p className="flex items-center gap-1 truncate text-sm font-semibold">{it.name}{it.verified && <BadgeCheck size={14} className="shrink-0 text-primary" />}{it.sponsored ? <SponsoredBadge /> : isRecent(it.created_at, 14) && <NewBadge />}</p>
         <p className="truncate text-[11px] text-muted-foreground">{[it.category, it.neighborhood].filter(Boolean).join(" · ")}</p>
         <p className="flex items-center gap-2 text-[11px]">
           {it.avg_rating ? <span className="inline-flex items-center gap-0.5 font-semibold"><Star size={11} className="fill-primary text-primary" />{Number(it.avg_rating).toFixed(1)} <span className="font-normal text-muted-foreground">({it.ratings_count})</span></span> : <span className="text-muted-foreground">{x("ex_noRating")}</span>}
@@ -134,120 +162,81 @@ function ShopItem({ it }: { it: ExploreItem }) {
   );
 }
 
-/** AUTRES : publication de la communauté (texte + photo). */
+/** AUTRES : vraie publication de la communauté (photo, j'aime, commentaires, signalement), identique au fil. */
 function OtherItem({ it }: { it: ExploreItem }) {
-  const x = useExT();
-  return (
-    <article className="rounded-2xl border border-border bg-card p-3">
-      <p className="text-xs font-semibold">{it.author_name ?? "—"} <span className="font-normal text-muted-foreground">· {new Date(it.created_at).toLocaleDateString()}</span></p>
-      <p className="mt-1 whitespace-pre-line break-words text-sm">{it.text}</p>
-      {it.image_url && <img src={it.image_url} alt="" loading="lazy" className="mt-2 max-h-72 w-full rounded-xl object-cover" />}
-      <p className="mt-2 flex items-center gap-3 text-[11px] text-muted-foreground"><span className="inline-flex items-center gap-1"><Heart size={12} />{it.like_count}</span><span className="inline-flex items-center gap-1"><MessageCircle size={12} />{it.comment_count} {x("ex_comments")}</span></p>
-    </article>
-  );
+  return <TextPost post={{ ...it, image_url: it.image_url ?? null, profiles: { id: it.author_id, name: it.author_name, avatar_url: it.author_avatar } }} />;
 }
 
 /** Registre : un composant de carte par format. */
-const ITEM_BY_KIND: Record<ExploreKind, (p: { it: ExploreItem }) => React.ReactElement> = {
+const ITEM_BY_KIND: Record<ExploreKind, (p: { it: ExploreItem; row?: boolean }) => React.ReactElement> = {
   product: ProductItem, service: ServiceItem, offer: OfferItem, shop: ShopItem, other: OtherItem,
 };
 const GRID_BY_KIND: Record<ExploreKind, string> = {
   product: "grid grid-cols-2 gap-3", service: "space-y-2", offer: "grid grid-cols-1 gap-3 sm:grid-cols-2", shop: "space-y-2", other: "space-y-3",
 };
 
-function FiltersSheet({ kind, value, onApply, onClose }: { kind: ExploreKind; value: ExploreFilters; onApply: (f: ExploreFilters) => void; onClose: () => void }) {
+
+/**
+ * Liste des résultats d'une vue. `view="all"` = flux mélangé (chaque élément garde SON format).
+ * Les rails de découverte ne s'insèrent que dans le flux « Tous » sans recherche ni filtre.
+ */
+export function ExploreView({ view, q, filters, rails = [], onResults }: {
+  view: MarketView; q: string; filters: MarketFilters; rails?: FeedRail[]; onResults?: (info: { count: number; settled: boolean }) => void;
+}) {
   const x = useExT();
-  const [f, setF] = useState(value);
-  const { data: hoods = [] } = useExploreNeighborhoods(kind);
-  const cats = useCategoryOptions({ topLevelOnly: true });
-  const showCat = kind === "product" || kind === "offer" || kind === "shop";
-  const showHood = kind !== "other";
-  const showCondition = kind === "product" || kind === "offer";
-  const showPrice = kind === "product" || kind === "service" || kind === "offer";
-  const input = "w-full rounded-lg border border-border bg-background px-2.5 py-2 text-sm outline-none";
-  const num = (v: string) => (v.trim() === "" ? null : Math.max(0, Number(v)) || 0);
-  return (
-    <div className="fixed inset-0 z-[900] flex items-end justify-center bg-background/80 backdrop-blur-sm" onClick={onClose}>
-      <div onClick={(e) => e.stopPropagation()} className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-3xl border-t border-border bg-card p-4">
-        <div className="flex items-center justify-between"><h2 className="text-base font-bold">{x("ex_filters")}</h2><button onClick={onClose} aria-label="Fermer" className="grid h-8 w-8 place-items-center rounded-full bg-accent"><X size={16} /></button></div>
+  const f: ExploreFilters = { ...filters, q };
+  const isAll = view === "all";
+  const single = useExploreItems(isAll ? "product" : view, f, !isAll);
+  const all = useExploreAll(f, isAll);
+  const query = isAll ? all : single;
+  const sponsorKind: ExploreKind = isAll ? "product" : view;
+  // Un encart sponsorisé ne doit jamais contredire un filtre actif : seulement recherche + catégorie.
+  const plain = !f.neighborhood && !f.condition && f.minPrice == null && f.maxPrice == null && !f.availableOnly && !f.verifiedOnly;
+  const sponsored = useExploreSponsored(sponsorKind, q, f.category, plain && view !== "other");
+  const items = useMemo(() => query.data?.pages.flat() ?? [], [query.data]);
+  const sp = (plain ? sponsored.data ?? [] : []).filter((s) => !items.some((i) => i.id === s.id));
+  const emptyKey: ExKey = view === "offer" ? "ex_emptyOffers" : view === "other" ? "ex_emptyOther" : "ex_empty";
+  const sentinel = useRef<HTMLDivElement>(null);
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = query;
 
-        <label className="block text-xs font-semibold">{x("ex_sort")}
-          <select className={cn(input, "mt-1")} value={f.sort} onChange={(e) => setF({ ...f, sort: e.target.value as any })}>
-            {SORTS_BY_KIND[kind].map((s) => <option key={s} value={s}>{x(`ex_sort_${s}` as ExKey)}</option>)}
-          </select>
-        </label>
-        {showCat && (
-          <label className="block text-xs font-semibold">{x("ex_category")}
-            <select className={cn(input, "mt-1")} value={f.category ?? ""} onChange={(e) => setF({ ...f, category: e.target.value || null })}>
-              <option value="">{x("ex_anyCategory")}</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-            </select>
-          </label>
-        )}
-        {showHood && (
-          <label className="block text-xs font-semibold">{x("ex_neighborhood")}
-            <select className={cn(input, "mt-1")} value={f.neighborhood ?? ""} onChange={(e) => setF({ ...f, neighborhood: e.target.value || null })}>
-              <option value="">{x("ex_anyNeighborhood")}</option>
-              {hoods.map((h) => <option key={h} value={h}>{h}</option>)}
-            </select>
-          </label>
-        )}
-        {showCondition && (
-          <div className="text-xs font-semibold">{x("ex_condition")}
-            <div className="mt-1 flex gap-1.5">
-              {[null, "Neuf", "Occasion"].map((c) => (
-                <button key={c ?? "all"} type="button" onClick={() => setF({ ...f, condition: c })} className={cn("rounded-full border px-3 py-1.5 text-xs", f.condition === c ? "border-primary bg-primary/15" : "border-border")}>
-                  {c === null ? x("ex_anyCategory") : c === "Neuf" ? x("ex_new") : x("ex_used")}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {showPrice && (
-          <div className="text-xs font-semibold">{x("ex_price")}
-            <div className="mt-1 flex gap-2">
-              <input inputMode="numeric" className={input} placeholder={x("ex_min")} value={f.minPrice ?? ""} onChange={(e) => setF({ ...f, minPrice: num(e.target.value.replace(/\D/g, "")) })} />
-              <input inputMode="numeric" className={input} placeholder={x("ex_max")} value={f.maxPrice ?? ""} onChange={(e) => setF({ ...f, maxPrice: num(e.target.value.replace(/\D/g, "")) })} />
-            </div>
-          </div>
-        )}
-        {kind === "product" && <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={f.availableOnly} onChange={(e) => setF({ ...f, availableOnly: e.target.checked })} /> {x("ex_availableOnly")}</label>}
-        {(kind === "product" || kind === "service" || kind === "shop") && <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={f.verifiedOnly} onChange={(e) => setF({ ...f, verifiedOnly: e.target.checked })} /> {x("ex_verifiedOnly")}</label>}
+  useEffect(() => {
+    const settled = !query.isLoading && !query.isFetching;
+    onResults?.({ count: items.length, settled });
+  }, [items.length, query.isLoading, query.isFetching, onResults]);
 
-        <div className="flex gap-2 pt-1">
-          <button onClick={() => setF(DEFAULT_FILTERS(kind))} className="flex-1 rounded-xl border border-border py-2.5 text-sm font-semibold">{x("ex_reset")}</button>
-          <button onClick={() => { onApply({ ...f, q: value.q }); onClose(); }} className="flex-1 rounded-xl gold-gradient py-2.5 text-sm font-bold">{x("ex_apply")}</button>
-        </div>
-      </div>
-    </div>
-  );
-}
+  // Chargement automatique de la suite à l'approche du bas de page.
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !hasNextPage || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting && !isFetchingNextPage) void fetchNextPage(); }, { rootMargin: "600px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
-export function ExploreView({ kind, q }: { kind: ExploreKind; q: string }) {
-  const x = useExT();
-  const [filters, setFilters] = useState<ExploreFilters>(() => DEFAULT_FILTERS(kind));
-  const [open, setOpen] = useState(false);
-  const f = { ...filters, q };
-  const query = useExploreItems(kind, f);
-  const sponsored = useExploreSponsored(kind, q, f.category, true);
-  const Item = ITEM_BY_KIND[kind];
-  const items = query.data?.pages.flat() ?? [];
-  const sp = (sponsored.data ?? []).filter((s) => !items.some((i) => i.id === s.id));
-  const activeCount = [f.category, f.neighborhood, f.condition, f.minPrice, f.maxPrice].filter((v) => v !== null).length + (f.availableOnly ? 1 : 0) + (f.verifiedOnly ? 1 : 0);
-  const emptyKey: ExKey = kind === "offer" ? "ex_emptyOffers" : kind === "other" ? "ex_emptyOther" : "ex_empty";
-  const showFilters = kind !== "other";
+  // Rails de découverte (position = après N éléments), uniquement sans recherche ni filtre.
+  const withRails = isAll && !q.trim() && !f.category && plain && !(f.sort !== "recent");
+  const blocks = useMemo(() => {
+    const out: ({ kind: "item"; it: ExploreItem } | { kind: "rail"; rail: FeedRail })[] = [];
+    const pending = withRails ? [...rails].sort((a, b) => a.position - b.position) : [];
+    items.forEach((it, i) => {
+      out.push({ kind: "item", it });
+      while (pending.length && pending[0].position <= i + 1) out.push({ kind: "rail", rail: pending.shift()! });
+    });
+    if (!hasNextPage) pending.forEach((rail) => out.push({ kind: "rail", rail }));
+    return out;
+  }, [items, rails, withRails, hasNextPage]);
+
+  const renderItem = (it: ExploreItem) => {
+    const Item = ITEM_BY_KIND[it.kind];
+    // Dans le flux mélangé, les produits passent en ligne compacte (une grille carrée plein écran serait démesurée).
+    return Item ? <Tracked key={`${it.kind}-${it.id}`} item={it} kind={it.kind}><Item it={it} row={isAll} /></Tracked> : null;
+  };
 
   return (
-    <section className="space-y-3" aria-label={x(`ex_${kind}` as ExKey)}>
-      {showFilters && (
-        <button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-semibold">
-          <SlidersHorizontal size={13} /> {x("ex_filters")}{activeCount > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{activeCount}</span>}
-        </button>
-      )}
-
+    <section className="space-y-3" aria-label={x(`ex_${view}` as ExKey)}>
       {sp.length > 0 && (
-        <div className={GRID_BY_KIND[kind]}>
-          {sp.map((it) => <Tracked key={`sp-${it.id}`} item={it} kind={kind}><Item it={it} /></Tracked>)}
+        <div className={isAll ? "space-y-3" : GRID_BY_KIND[sponsorKind]}>
+          {sp.map((it) => <Tracked key={`sp-${it.id}`} item={it} kind={sponsorKind}>{ITEM_BY_KIND[sponsorKind]({ it, row: isAll })}</Tracked>)}
         </div>
       )}
 
@@ -257,16 +246,19 @@ export function ExploreView({ kind, q }: { kind: ExploreKind; q: string }) {
         <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">{x("ex_error")} <button type="button" onClick={() => query.refetch()} className="font-semibold text-primary">{x("ex_retry")}</button></div>
       ) : items.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{x(emptyKey)}</div>
+      ) : isAll ? (
+        <div className="space-y-3">
+          {blocks.map((b) => b.kind === "rail" ? <FeedRailSection key={`rail-${b.rail.key}`} rail={b.rail} /> : renderItem(b.it))}
+        </div>
       ) : (
-        <div className={GRID_BY_KIND[kind]}>{items.map((it) => <Item key={`${it.kind}-${it.id}`} it={it} />)}</div>
+        <div className={GRID_BY_KIND[view as ExploreKind]}>{items.map((it) => renderItem({ ...it, kind: it.kind ?? (view as ExploreKind) }))}</div>
       )}
 
-      {query.hasNextPage && (
-        <button type="button" disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()} className="w-full rounded-xl border border-border bg-card py-2.5 text-sm font-semibold disabled:opacity-50">{x("ex_more")}</button>
+      {hasNextPage && <div ref={sentinel} className="h-8" aria-hidden />}
+      {hasNextPage && (
+        <button type="button" disabled={isFetchingNextPage} onClick={() => fetchNextPage()} className="w-full rounded-xl border border-border bg-card py-2.5 text-sm font-semibold disabled:opacity-50">{x("ex_more")}</button>
       )}
-      {!query.hasNextPage && items.length > 0 && <p className="py-2 text-center text-[11px] text-muted-foreground">{x("ex_end")}</p>}
-
-      {open && <FiltersSheet kind={kind} value={f} onApply={setFilters} onClose={() => setOpen(false)} />}
+      {!hasNextPage && items.length > 0 && <p className="py-2 text-center text-[11px] text-muted-foreground">{x("ex_end")}</p>}
     </section>
   );
 }
