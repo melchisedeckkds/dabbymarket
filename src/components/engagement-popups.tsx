@@ -51,6 +51,8 @@ export function EngagementPopups() {
   useEffect(() => {
     if (mutedForSession || eligible.length === 0) return;
     if (location.pathname === "/auth") return;
+    // Jamais de pop-up par-dessus la carte (elle masquait la cartographie) ni pour promouvoir la carte elle-même.
+    if (location.pathname.startsWith("/carte")) { setCurrent(null); return; }
 
     let hideTimer: ReturnType<typeof setTimeout>;
     let nextTimer: ReturnType<typeof setTimeout>;

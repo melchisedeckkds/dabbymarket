@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { MapPin, Clock, BadgeCheck, Star, SlidersHorizontal, X, Store, Wrench, Heart, MessageCircle } from "lucide-react";
 import { SponsoredBadge } from "./sponsored-badge";
+import { SafeImage } from "./safe-image";
 import { cn } from "@/lib/utils";
 import { useCategoryOptions } from "@/lib/availability-queries";
 import {
@@ -52,7 +53,7 @@ function ProductItem({ it }: { it: ExploreItem }) {
   return (
     <Link to={`/produit/${it.id}`} className="block overflow-hidden rounded-2xl border border-border bg-card">
       <div className="relative aspect-square bg-accent">
-        {it.image && <img src={it.image} alt={it.name} loading="lazy" className="h-full w-full object-cover" />}
+        <SafeImage src={it.image} alt={it.name} className="h-full w-full" />
         {it.sponsored && <SponsoredBadge className="absolute left-2 top-2" />}
         {it.condition && <span className="absolute bottom-2 left-2 rounded-full bg-background/85 px-2 py-0.5 text-[10px] font-semibold">{it.condition}</span>}
       </div>
@@ -74,7 +75,7 @@ function ServiceItem({ it }: { it: ExploreItem }) {
   return (
     <Link to={`/produit/${it.id}`} className="flex gap-3 rounded-2xl border border-border bg-card p-2.5">
       <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent text-muted-foreground">
-        {it.image ? <img src={it.image} alt={it.name} loading="lazy" className="h-full w-full object-cover" /> : <Wrench size={22} />}
+        <SafeImage src={it.image} alt={it.name} className="h-full w-full" fallback={<Wrench size={22} />} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="line-clamp-1 text-sm font-semibold">{it.name}</p>
@@ -98,7 +99,7 @@ function OfferItem({ it }: { it: ExploreItem }) {
   return (
     <Link to={`/flash/${it.id}`} className="block overflow-hidden rounded-2xl border border-primary/40 bg-card">
       <div className="relative aspect-[4/3] bg-accent">
-        {it.image && <img src={it.image} alt={it.name} loading="lazy" className="h-full w-full object-cover" />}
+        <SafeImage src={it.image} alt={it.name} className="h-full w-full" />
         <SponsoredBadge className="absolute left-2 top-2" />
         {it.expires_at && (
           <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-[10px] font-semibold"><Clock size={10} /> <Remaining iso={it.expires_at} /></span>
@@ -119,7 +120,7 @@ function ShopItem({ it }: { it: ExploreItem }) {
   return (
     <Link to={`/boutique/${it.id}`} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
       <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent text-muted-foreground">
-        {it.logo_url ? <img src={it.logo_url} alt={it.name} loading="lazy" className="h-full w-full object-cover" /> : <Store size={22} />}
+        <SafeImage src={it.logo_url} alt={it.name} className="h-full w-full" fallback={<Store size={22} />} />
       </div>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1 truncate text-sm font-semibold">{it.name}{it.verified && <BadgeCheck size={14} className="shrink-0 text-primary" />}{it.sponsored && <SponsoredBadge />}</p>

@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { Store, MapPin, Plus, MessageCircle, User, Package, Image as ImageIcon, Sparkles, X, Zap } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "@/lib/app-store";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { cn } from "@/lib/utils";
@@ -21,22 +22,21 @@ export function BottomNav() {
 
   return (
     <>
-      {open && (
-        <div
-          className="fixed inset-0 z-40 bg-background/70 backdrop-blur-sm"
-          onClick={() => setOpen(false)}
-        />
-      )}
-      {open && (
-        <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 space-y-2 rounded-2xl border border-border bg-card p-2 shadow-2xl">
-          <PublishAction to="/vendre-rapidement" icon={Zap} label={t("nav_venteFlash")} onClick={() => setOpen(false)} highlight />
-          <PublishAction to="/publier" icon={Package} label={t("publier_title")} onClick={() => setOpen(false)} />
-          <PublishAction to="/publier?type=post" icon={ImageIcon} label={t("publier_postTitle")} onClick={() => setOpen(false)} />
-          <PublishAction to="/publier?type=vitrine" icon={Sparkles} label={t("publier_vitrineTitle")} onClick={() => setOpen(false)} />
-        </div>
+      {open && typeof document !== "undefined" && createPortal(
+        <>
+          {/* Rendu dans <body> : indépendant de tout contexte de superposition (carte Leaflet, transform…). */}
+          <div className="fixed inset-0 z-[950] bg-background/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
+          <div role="menu" className="fixed bottom-24 left-1/2 z-[951] -translate-x-1/2 space-y-2 rounded-2xl border border-border bg-card p-2 shadow-2xl">
+            <PublishAction to="/vendre-rapidement" icon={Zap} label={t("nav_venteFlash")} onClick={() => setOpen(false)} highlight />
+            <PublishAction to="/publier" icon={Package} label={t("publier_title")} onClick={() => setOpen(false)} />
+            <PublishAction to="/publier?type=post" icon={ImageIcon} label={t("publier_postTitle")} onClick={() => setOpen(false)} />
+            <PublishAction to="/publier?type=vitrine" icon={Sparkles} label={t("publier_vitrineTitle")} onClick={() => setOpen(false)} />
+          </div>
+        </>,
+        document.body,
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+      <nav className={cn("fixed inset-x-0 bottom-0 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur", open ? "z-[952]" : "z-40")}>
         <ul className="mx-auto grid max-w-md grid-cols-5 items-end">
           {items.slice(0, 2).map((it) => (
             <NavItem key={it.to} to={it.to} label={t(it.key)} Icon={it.icon} active={path === it.to} />
