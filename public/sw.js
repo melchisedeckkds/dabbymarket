@@ -1,5 +1,5 @@
 /* DabbyMarket service worker — offline app shell */
-const VERSION = "dabby-v1";
+const VERSION = "dabby-v2";
 const APP_SHELL = `${VERSION}-shell`;
 const RUNTIME = `${VERSION}-runtime`;
 const PRECACHE_URLS = ["/", "/carte", "/messages", "/compte", "/manifest.webmanifest"];
@@ -36,7 +36,19 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         try {
-          const fresh = await fetch(req);
+          // Connexion faible : au-delà de 4 s on sert la version en cache plutôt que d'attendre indéfiniment.
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 4000);
+          const cachedFirst = await caches.match(req);
+          let fresh;
+          try {
+            fresh = await fetch(req, { signal: ctrl.signal });
+          } catch (e) {
+            if (cachedFirst) return cachedFirst;
+            throw e;
+          } finally {
+            clearTimeout(timer);
+          }
           const cache = await caches.open(RUNTIME);
           cache.put(req, fresh.clone());
           return fresh;
@@ -68,4 +80,54 @@ self.addEventListener("fetch", (event) => {
       }),
     );
   }
+});
+
+
+// ---------------------------------------------------------------------------
+// Notifications push (Web Push). Le contenu vient du serveur (push-dispatch) :
+// titre / texte courts, jamais de contenu privé de message.
+// ---------------------------------------------------------------------------
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = {}; }
+  const title = (data.title || "DabbyMarket").toString().slice(0, 80);
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body: (data.body || "").toString().slice(0, 160),
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      tag: data.tag || undefined,       // même tag = remplace au lieu d'empiler
+      renotify: false,
+      data: { url: typeof data.url === "string" ? data.url : "/", nid: data.nid || null },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const raw = (event.notification.data && event.notification.data.url) || "/";
+  // Chemin interne uniquement : jamais d'URL externe.
+  const path = typeof raw === "string" && raw.startsWith("/") && !raw.startsWith("//") ? raw : "/";
+  const target = new URL(path, self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const c of all) {
+        if (new URL(c.url).origin === self.location.origin && "focus" in c) {
+          await c.focus();
+          // L'application enregistre l'ouverture vérifiée (paramètre nid) puis navigue.
+          c.postMessage({ type: "dm-notification-click", url: path });
+          return;
+        }
+      }
+      await self.clients.openWindow(target);
+    })(),
+  );
+});
+
+// Si le navigateur renouvelle l'abonnement, l'application se réabonne à sa prochaine ouverture.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then((cs) => cs.forEach((c) => c.postMessage({ type: "dm-push-resubscribe" }))),
+  );
 });
