@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, lazy, Suspense } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -14,6 +14,7 @@ import { RatingPrompts } from "@/components/rating-prompts";
 import { InstallPrompt } from "@/components/install-prompt";
 import { EngagementPopups } from "@/components/engagement-popups";
 import { registerPwa } from "@/lib/pwa";
+import { refreshPushRegistration, trackNotificationOpen } from "@/lib/push";
 
 // Chaque page est chargée à la demande (code-splitting) : le navigateur ne
 // télécharge que le code de l'écran réellement visité, ce qui accélère
@@ -110,6 +111,38 @@ function AppRoutes() {
   );
 }
 
+/** Notifications push : ouverture vérifiée (?nid=…), clic reçu du service worker, réabonnement silencieux. */
+function PushBridge() {
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const userId = session?.user?.id;
+
+  useEffect(() => {
+    if (!userId) return;
+    void refreshPushRegistration();
+    const onMsg = (e: MessageEvent) => {
+      if (e.data?.type === "dm-notification-click" && typeof e.data.url === "string") navigate(e.data.url);
+      if (e.data?.type === "dm-push-resubscribe") void refreshPushRegistration();
+    };
+    navigator.serviceWorker?.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMsg);
+  }, [userId, navigate]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const params = new URLSearchParams(location.search);
+    const nid = params.get("nid");
+    if (!nid) return;
+    void trackNotificationOpen(nid);
+    params.delete("nid");
+    const qs = params.toString();
+    navigate({ pathname: location.pathname, search: qs ? `?${qs}` : "", hash: location.hash }, { replace: true });
+  }, [userId, location.search, location.pathname, location.hash, navigate]);
+
+  return null;
+}
+
 function AuthedExtras() {
   const { session } = useAuth();
   if (!session) return null;
@@ -117,6 +150,7 @@ function AuthedExtras() {
     <>
       <OnboardingTour />
       <NotificationWatcher />
+      <PushBridge />
       <RatingPrompts />
     </>
   );

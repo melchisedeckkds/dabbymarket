@@ -166,10 +166,18 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  /* Leaflet (carte) */
+  /* Leaflet (carte)
+     CORRECTIF SUPERPOSITION : Leaflet place ses panneaux à z-index 200-700 et
+     ses commandes à 800-1000. Sans contexte d'empilement propre, ces valeurs
+     entraient en concurrence avec celles des fenêtres de l'application (z-50)
+     et la carte passait AU-DESSUS des fenêtres de création / d'interaction.
+     `isolation: isolate` enferme tous ces z-index dans la carte : elle se
+     comporte désormais comme une seule couche (z-index 0). */
   .leaflet-container {
     background: var(--color-background);
     font-family: inherit;
+    isolation: isolate;
+    z-index: 0;
   }
 
   .dark .leaflet-gl-layer {
