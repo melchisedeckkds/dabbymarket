@@ -451,8 +451,12 @@ export function useNotificationsRealtime(onNew: (n: AppNotification) => void) {
 export type NotifPrefs = {
   restock: boolean; price_change: boolean; new_product: boolean; merchant_reviews: boolean; merchant_reports: boolean;
   merchant_demand: boolean; merchant_reminders: boolean; max_per_day: number;
+  // 0031 — notifications push
+  push_enabled: boolean; message_notifs: boolean; marketing_enabled: boolean; digest_enabled: boolean;
+  quiet_start: number | null; quiet_end: number | null; timezone: string;
 };
-export const DEFAULT_PREFS: NotifPrefs = { restock: true, price_change: true, new_product: true, merchant_reviews: true, merchant_reports: true, merchant_demand: true, merchant_reminders: true, max_per_day: 12 };
+export const DEFAULT_PREFS: NotifPrefs = { restock: true, price_change: true, new_product: true, merchant_reviews: true, merchant_reports: true, merchant_demand: true, merchant_reminders: true, max_per_day: 12,
+  push_enabled: true, message_notifs: true, marketing_enabled: false, digest_enabled: false, quiet_start: 22, quiet_end: 7, timezone: "Africa/Douala" };
 
 export function useNotifPrefs() {
   const { session } = useAuth();
