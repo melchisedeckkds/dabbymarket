@@ -11,6 +11,7 @@ import {
   useNotifPrefs, useSaveNotifPrefs, DEFAULT_PREFS, type NotifPrefs,
 } from "@/lib/availability-queries";
 import { cn } from "@/lib/utils";
+import { PushSettings } from "@/components/push-settings";
 
 type Tab = "inbox" | "alerts" | "prefs";
 
@@ -125,6 +126,7 @@ export default function NotificationsPage() {
 
         {tab === "prefs" && (
           <div className="space-y-4">
+            <PushSettings />
             {(["customer", "merchant"] as const).map((g) => (
               <section key={g} className="space-y-1.5">
                 <h2 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">{g === "customer" ? dt("n_customer") : dt("n_merchant")}</h2>

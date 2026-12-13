@@ -304,7 +304,7 @@ function ReviewModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end bg-background/70 backdrop-blur-sm sm:place-items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[1000] grid place-items-end bg-background/70 backdrop-blur-sm sm:place-items-center" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-card p-5 sm:rounded-3xl">
         <div className="mb-1 flex items-center justify-between">
           <h2 className="text-base font-bold">{t("messages_reviewFor")} {shopName}</h2>
