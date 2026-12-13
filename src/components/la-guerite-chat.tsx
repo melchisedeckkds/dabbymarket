@@ -8,7 +8,41 @@ import { useAuth } from "@/lib/auth";
 import { useEscapeToClose } from "@/hooks/use-escape-to-close";
 import { GuestPrompt } from "./guest-prompt";
 
-type Msg = { role: "user" | "assistant"; content: string };
+type GResult = {
+  type: "product" | "landmark";
+  id: string;
+  title: string;
+  shopName?: string;
+  priceXaf?: number | null;
+  status?: string;
+  neighborhood?: string | null;
+  distanceKm?: number | null;
+  link: string;
+  stale: boolean;
+};
+type Msg = { role: "user" | "assistant"; content: string; results?: GResult[]; classic?: boolean };
+
+/** Position approximative UNIQUEMENT si l'utilisateur a déjà accordé l'accès (aucune demande intrusive depuis le chat). */
+async function getLocationIfGranted(): Promise<{ lat: number; lng: number } | null> {
+  try {
+    if (!("geolocation" in navigator) || !navigator.permissions?.query) return null;
+    const perm = await navigator.permissions.query({ name: "geolocation" as PermissionName });
+    if (perm.state !== "granted") return null;
+    return await new Promise((resolve) => {
+      navigator.geolocation.getCurrentPosition(
+        (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+        () => resolve(null),
+        { timeout: 2500, maximumAge: 120_000 },
+      );
+    });
+  } catch {
+    return null;
+  }
+}
+
+const STATUS_DOT: Record<string, string> = {
+  available: "bg-emerald-500", limited: "bg-amber-500", to_reconfirm: "bg-amber-500", contested: "bg-red-500", unknown: "bg-muted-foreground",
+};
 
 const HIDE_ON = ["/auth"];
 
@@ -53,8 +87,9 @@ export function LaGueriteChat() {
     setLoading(true);
     try {
       // Le contexte (produits, boutiques, Ventes Flash pertinents) est construit côté serveur : on n'envoie que la conversation.
+      const location = await getLocationIfGranted();
       const call = supabase.functions.invoke("la-guerite-chat", {
-        body: { lang, messages: next.slice(-10).map((m) => ({ role: m.role, content: m.content })) },
+        body: { lang, location, messages: next.slice(-10).map((m) => ({ role: m.role, content: m.content })) },
       });
       const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), 35_000));
       const { data, error } = await Promise.race([call, timeout]);
@@ -69,7 +104,7 @@ export function LaGueriteChat() {
         setMsgs((m) => [...m, { role: "assistant", content: friendly }]);
         return;
       }
-      setMsgs((m) => [...m, { role: "assistant", content: data?.text || "…" }]);
+      setMsgs((m) => [...m, { role: "assistant", content: data?.text || "…", results: data?.results ?? [], classic: data?.source === "classic" && data?.degraded === true }]);
     } catch {
       setMsgs((m) => [
         ...m,
@@ -96,7 +131,7 @@ export function LaGueriteChat() {
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-background/80 backdrop-blur-sm sm:items-center"
+          className="fixed inset-0 z-[1000] flex items-end justify-center bg-background/80 backdrop-blur-sm sm:items-center"
           onClick={() => setOpen(false)}
         >
           <div
@@ -175,6 +210,26 @@ function Bubble({ m }: { m: Msg }) {
         )}
       >
         {renderMarkdownLite(m.content)}
+        {!isUser && m.results && m.results.length > 0 && (
+          <ul className="mt-2 space-y-1.5 whitespace-normal">
+            {m.results.slice(0, 5).map((r) => (
+              <li key={`${r.type}-${r.id}`}>
+                <Link to={r.link} className="flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-2 text-xs transition-colors hover:bg-accent">
+                  <span className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[r.status ?? "unknown"] ?? "bg-muted-foreground", r.stale && r.type === "product" && "opacity-50")} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{r.title}</span>
+                    <span className="block truncate text-muted-foreground">
+                      {[r.shopName, r.neighborhood, r.priceXaf != null ? `${r.priceXaf.toLocaleString("fr-FR")} FCFA` : null, r.distanceKm != null ? (r.distanceKm < 1 ? `${Math.round(r.distanceKm * 1000)} m` : `${r.distanceKm.toFixed(1)} km`) : null].filter(Boolean).join(" · ")}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!isUser && m.classic && (
+          <p className="mt-1.5 text-[10px] italic text-muted-foreground">Mode recherche simple (l'assistant IA est indisponible ou son quota du jour est atteint).</p>
+        )}
       </div>
     </div>
   );

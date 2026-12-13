@@ -13,7 +13,7 @@ export function SplashScreen() {
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.4 }}
-      className="fixed inset-0 z-[1000] flex items-center justify-center"
+      className="fixed inset-0 z-[1100] flex items-center justify-center"
       style={{ background: "radial-gradient(circle at 50% 40%, #fbf3df 0%, #f7ecd1 45%, #f0dfb0 100%)" }}
     >
       <motion.div
